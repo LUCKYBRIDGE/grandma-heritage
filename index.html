@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<!--
+        Copyright (c) 2025 핑키네(Pinky-ne) All rights reserved.
+
+        본 저작물은 '핑키네'에 저작권이 있습니다.
+        교육적 목적으로 자유롭게 사용하고 배포할 수 있습니다.
+        단, 상업적 이용이나 무단으로 수정 및 변경하는 것은 금지합니다.
+
+        This work is licensed under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License.
+        For more details, see <http://creativecommons.org/licenses/by-nc-sa/4.0/>.
+    -->
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>심화 수업: 할머니의 마지막 선물</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Chosen Palette: Warm Neutrals (Stone, Amber, Brown) -->
+    <!-- Application Structure Plan: Changed student info fields from Grade/Class/Number/Name to Group/Number/Name as requested. The layout of these fields is now responsive: a 3-column grid on small screens and up, stacking to 1 column on extra-small screens. -->
+    <!-- Visualization & Content Choices: The input grid HTML was changed to have three inputs (`group`, `number`, `name`). The grid classes are now `grid-cols-1 sm:grid-cols-3`. All JavaScript functions (`allInputIds`, `startLesson`, `showResult`, `downloadAsImage`, `downloadAsExcel`) were updated to use the new field names and generate appropriate display strings and filenames. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .page {
+            display: none;
+            animation: fadeIn 0.7s ease-in-out;
+        }
+        .page.active {
+            display: block;
+        }
+        .card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        textarea {
+            resize: none;
+        }
+        .modal, .briefing-message {
+            animation: fadeInModal 0.5s ease-out forwards;
+        }
+        @keyframes fadeInModal {
+             from { opacity: 0; transform: scale(0.95); }
+             to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Dilemma Briefing Screen -->
+    <div id="dilemma-briefing-screen" class="hidden fixed inset-0 bg-stone-100 z-50 flex flex-col items-center justify-center p-4 text-center">
+        <div id="briefing-message-container" class="text-stone-800 text-xl sm:text-2xl md:text-3xl font-semibold space-y-8 w-full max-w-3xl overflow-y-auto max-h-[80vh] py-8">
+            <!-- Messages will be injected here -->
+        </div>
+        <button id="skip-briefing-btn" class="absolute top-5 right-5 bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold py-2 px-4 rounded-lg z-10 transition hidden">SKIP</button>
+        <button id="proceed-to-act1-btn" class="mt-8 bg-amber-800 hover:bg-amber-900 text-white font-bold py-3 px-8 rounded-lg hidden transition-opacity animate-pulse">
+            첫 번째 고민 시작하기
+        </button>
+    </div>
+
+    <div class="w-full max-w-4xl mx-auto pb-16">
+        
+        <!-- Page 1: Intro & Student Info -->
+        <div id="page-1" class="page active bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <header class="text-center mb-6">
+                <h1 class="text-3xl sm:text-4xl font-bold text-amber-900">할머니의 마지막 선물</h1>
+                <p class="mt-2 text-stone-600">유산을 나누는 가장 정의로운 방법은 무엇일까요?</p>
+            </header>
+            
+            <div id="resume-prompt" class="hidden text-center">
+                <p class="text-lg text-stone-700 mb-4">작성 중이던 내용이 있습니다. 이어서 진행하시겠습니까?</p>
+                <div class="flex flex-col md:flex-row gap-4">
+                    <button onclick="resumeSession()" class="w-full bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                        네, 이어서 할래요
+                    </button>
+                    <button onclick="startNewSession()" class="w-full bg-stone-500 text-white font-bold py-3 px-6 rounded-lg hover:bg-stone-600 transition-colors duration-300 shadow-md">
+                        아니요, 새로 시작할래요
+                    </button>
+                </div>
+            </div>
+
+            <div id="new-start-form" class="space-y-4">
+                <p class="text-center text-stone-700">수업 시작에 앞서, 여러분의 정보를 입력해주세요.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <input type="text" id="group" placeholder="모둠" class="p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    <input type="text" id="number" inputmode="numeric" placeholder="번호" class="p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    <input type="text" id="name" placeholder="이름" class="p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none sm:col-span-1">
+                </div>
+                <button onclick="startLesson()" class="w-full bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                    이야기 속으로
+                </button>
+            </div>
+        </div>
+
+        <!-- Page 2: Act 1 -->
+        <div id="page-2" class="page bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-900 mb-4">1막: 가장 상식적인 정의</h2>
+            <div class="bg-stone-100 p-4 sm:p-6 rounded-lg space-y-4 mb-6">
+                <p class="font-bold text-lg">📜 슬픔 속의 어려운 문제</p>
+                <p>평생을 사랑으로 우리를 돌봐주시던 할머니께서 돌아가셨습니다. 할머니는 유산으로 <span class="text-amber-600 font-bold">'황금 동전 90개'</span>를 남기셨고, 유언장에는 이렇게 쓰여 있었습니다.</p>
+                <p class="text-center italic text-stone-700 bg-white p-4 rounded-md shadow-inner">"내가 사랑하는 세 명의 손주들에게, 가장 정의로운 방법으로 이 유산을 나누어주어라."</p>
+            </div>
+            <p class="mb-6 text-stone-600">이 상황을 바탕으로, 아래 질문들에 답하며 첫 번째 생각을 정리해봅시다.</p>
+            <div class="space-y-6">
+                <div>
+                    <label for="answer1_1" class="block font-bold text-stone-700 mb-2">Q1. 가장 먼저 떠오르는 '공평한' 방법은 무엇인가요? 왜 그 방법이 갈등 없이 모두를 만족시킬 수 있다고 생각했나요?</label>
+                    <textarea id="answer1_1" rows="4" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="자유롭게 생각을 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer1_2" class="block font-bold text-stone-700 mb-2">Q2. '공평함'의 기준을 무엇으로 삼았나요?</label>
+                    <textarea id="answer1_2" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="어떤 기준을 생각했는지 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer1_3" class="block font-bold text-stone-700 mb-2">Q3. 할머니께서 여러분의 결정을 보신다면, 어떤 말씀을 하실 것 같나요?</label>
+                    <textarea id="answer1_3" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="자유롭게 생각을 작성해주세요..."></textarea>
+                </div>
+            </div>
+            <button onclick="goToPage(3)" class="w-full mt-6 bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                결정하고 다음으로
+            </button>
+        </div>
+
+        <!-- Page 3: Act 2 -->
+        <div id="page-3" class="page bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-900 mb-4">2막: 똑같은 것이 공정하지 않을 때</h2>
+            <p class="mb-4 text-stone-600">여러분의 첫 번째 결정은 매우 합리적으로 보입니다. 그렇다면, 세 손주가 지금 어떤 삶을 살고 있는지 <span class="font-bold">'숨겨진 이야기'</span>를 한번 들어볼까요?</p>
+            <div class="grid md:grid-cols-3 gap-6 mb-6">
+                <div class="card bg-stone-100 p-4 sm:p-6 rounded-lg shadow">
+                    <h3 class="font-bold text-lg sm:text-xl mb-2 text-blue-800">첫째 손주: 성공한 의사</h3>
+                    <p>이미 아주 부유하게 살고 있습니다. 유산 30개는 그에게 해외여행을 한 번 더 갈 수 있게 하는 <span class="font-bold">'보너스'</span> 같은 돈입니다.</p>
+                </div>
+                <div class="card bg-stone-100 p-4 sm:p-6 rounded-lg shadow">
+                    <h3 class="font-bold text-lg sm:text-xl mb-2 text-green-800">둘째 손주: 꿈을 좇는 대학생</h3>
+                    <p>교사가 되기 위해 열심히 공부하지만, 학자금 대출과 생활비 때문에 아르바이트를 하느라 힘듭니다. 유산 30개는 빚을 갚고 학업에 집중할 <span class="font-bold">'절실한 기회'</span>입니다.</p>
+                </div>
+                <div class="card bg-stone-100 p-4 sm:p-6 rounded-lg shadow">
+                    <h3 class="font-bold text-lg sm:text-xl mb-2 text-red-800">셋째 손주: 아픈 막내</h3>
+                    <p>어릴 때부터 몸이 아파 제대로 된 직업을 갖기 힘듭니다. 유산 30개는 병원비와 최소한의 생활을 위한 <span class="font-bold">'생명줄'</span>과 같은 돈입니다.</p>
+                </div>
+            </div>
+            <p class="mb-6 text-stone-600">이 '숨겨진 이야기'를 바탕으로, 아래 질문에 답하며 생각의 변화를 정리해봅시다.</p>
+             <div class="space-y-6">
+                <div>
+                    <label for="answer2_1" class="block font-bold text-stone-700 mb-2">Q1. 세 손주의 이야기를 듣고 나서, 가장 마음이 쓰이는 사람은 누구이며 그 이유는 무엇인가요?</label>
+                    <textarea id="answer2_1" rows="4" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="누가 가장 마음 쓰이는지, 그 이유는 무엇인지 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer2_2" class="block font-bold text-stone-700 mb-2">Q2. 처음에 생각했던 '모두에게 똑같이!'라는 원칙이 왜 지금은 불공평하게 느껴지나요?</label>
+                    <textarea id="answer2_2" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="이전 생각이 왜 불공평하게 느껴지는지 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer2_3" class="block font-bold text-stone-700 mb-2">Q3. '같은 돈'이 사람에 따라 전혀 다른 가치를 갖게 된 이유는 무엇이라고 생각하나요?</label>
+                    <textarea id="answer2_3" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="같은 돈의 가치가 왜 달라졌는지 작성해주세요..."></textarea>
+                </div>
+            </div>
+            <button onclick="goToPage(4)" class="w-full mt-6 bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                다시 고민하고 다음으로
+            </button>
+        </div>
+
+        <!-- Page 4: Act 3 -->
+        <div id="page-4" class="page bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-900 mb-4">3막: 무지의 베일, 진짜 가족의 마음으로</h2>
+            <div class="bg-stone-100 p-4 sm:p-6 rounded-lg space-y-4 mb-6">
+                 <p class="font-bold text-lg">🤔 우리는 어떤 손주로 태어날까?</p>
+                <p>똑같이 나누는 것이 항상 정답은 아니라는 것을 알게 되었습니다. 이제 우리는 이 가족의 미래를 위한 <span class="font-bold">'유산 분배의 대원칙'</span>을 만들려 합니다.</p>
+                <div class="text-center italic text-stone-700 bg-white p-4 rounded-md shadow-inner">
+                    <p class="font-bold">단, 여러분은 '무지의 베일' 뒤에 서 있습니다.</p>
+                    <p>여러분은 세 손주 중 한 명으로 태어나지만, 부유한 첫째일지, 공부하는 둘째일지, 아픈 셋째일지 전혀 알 수 없습니다.</p>
+                </div>
+            </div>
+             <p class="mb-6 text-stone-600">이 '무지의 베일' 규칙을 바탕으로, 아래 질문에 답하며 여러분만의 원칙을 세워봅시다.</p>
+             <div class="space-y-6">
+                <div>
+                    <label for="answer3_1" class="block font-bold text-stone-700 mb-2">Q1. 내가 만약 가장 아픈 '셋째 손주'로 태어난다면, 최소한 어떤 점만큼은 꼭 보장받고 싶을까요?</label>
+                    <textarea id="answer3_1" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="최소한 무엇을 보장받고 싶은지 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer3_2" class="block font-bold text-stone-700 mb-2">Q2. 내가 만약 꿈을 가진 '둘째 손주'로 태어난다면, 어떤 기회를 빼앗기는 것이 가장 억울할까요?</label>
+                    <textarea id="answer3_2" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="어떤 기회를 잃는 것이 가장 억울할지 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer3_3" class="block font-bold text-stone-700 mb-2">Q3. 그렇다면 우리 가족 모두를 위한 분배 원칙의 우선순위는 어떻게 정해야 할까요?</label>
+                    <textarea id="answer3_3" rows="4" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="1순위: ... / 2순위: ... / 3순위: ..."></textarea>
+                </div>
+            </div>
+            <button onclick="goToPage(5)" class="w-full mt-6 bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                개인 원칙 저장하고 모둠 토의로
+            </button>
+        </div>
+        
+        <!-- Page 5: Group Discussion -->
+        <div id="page-5" class="page bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-900 mb-4">4막: 우리 모둠의 최종 원칙</h2>
+            <div class="bg-stone-100 p-4 sm:p-6 rounded-lg space-y-4 mb-6">
+                 <p class="font-bold text-lg">🤝 함께 만드는 우리 모둠의 원칙</p>
+                 <p>이제 여러분이 세운 각자의 원칙을 바탕으로 모둠원들과 토의를 시작하세요. 서로의 의견을 존중하며 우리 모둠 모두가 동의할 수 있는 '최종 분배 원칙'을 함께 만들어 봅시다.</p>
+                <div class="text-center text-stone-700 bg-white p-4 rounded-md shadow-inner">
+                    <p class="font-bold">이 화면을 띄워놓은 채로, 친구들과 얼굴을 마주 보고 자유롭게 의견을 나눠주세요.</p>
+                </div>
+            </div>
+            <p class="mb-6 text-stone-600">친구들과 토의하며 우리 모둠의 최종 원칙을 정리해봅시다.</p>
+            <div class="space-y-6">
+                <div>
+                    <label for="answer4_1" class="block font-bold text-stone-700 mb-2">Q1. 친구들과 토의하면서 내 생각과 가장 달랐던 의견은 무엇이었고, 그 이유는 무엇이었나요?</label>
+                    <textarea id="answer4_1" rows="4" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="친구의 의견 중 인상 깊었거나 달랐던 점을 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer4_2" class="block font-bold text-stone-700 mb-2">Q2. 친구의 의견을 듣고 나서, 내 생각의 어떤 부분이 바뀌거나 보완되었나요?</label>
+                    <textarea id="answer4_2" rows="3" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="토의를 통해 생각이 어떻게 바뀌었는지 작성해주세요..."></textarea>
+                </div>
+                <div>
+                    <label for="answer4_3" class="block font-bold text-stone-700 mb-2">Q3. 토의를 통해 최종적으로 합의한 '우리 모둠의 최종 분배 원칙'을 구체적으로 작성해주세요.</label>
+                    <textarea id="answer4_3" rows="4" class="w-full p-3 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="우리 모둠은 다음과 같은 원칙에 합의했습니다..."></textarea>
+                </div>
+            </div>
+            <button onclick="showResult()" class="w-full mt-6 bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                최종 결과 확인하기
+            </button>
+        </div>
+
+        <!-- Page 6: Result -->
+        <div id="page-6" class="page bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <div id="result-content" class="bg-white p-4 sm:p-8">
+                <header class="text-center mb-8 border-b-2 border-amber-800 pb-4">
+                    <h1 class="text-3xl sm:text-4xl font-bold text-amber-900">할머니의 마지막 선물</h1>
+                    <p class="mt-2 text-stone-600" id="student-info-display"></p>
+                </header>
+                <div class="space-y-8">
+                    <div>
+                        <h3 class="font-bold text-xl text-amber-800 border-l-4 border-amber-800 pl-3 mb-3">1막. 나의 첫 번째 생각</h3>
+                        <div id="result1" class="whitespace-pre-wrap p-4 bg-stone-50 rounded-lg space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-xl text-amber-800 border-l-4 border-amber-800 pl-3 mb-3">2막. 숨겨진 이야기를 들은 후</h3>
+                        <div id="result2" class="whitespace-pre-wrap p-4 bg-stone-50 rounded-lg space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-xl text-amber-800 border-l-4 border-amber-800 pl-3 mb-3">3막. 나만의 최종 원칙 (개인)</h3>
+                        <div id="result3" class="whitespace-pre-wrap p-4 bg-stone-50 rounded-lg space-y-2"></div>
+                    </div>
+                     <div>
+                        <h3 class="font-bold text-xl text-amber-800 border-l-4 border-amber-800 pl-3 mb-3">4막. 우리 모둠의 최종 원칙 (모둠)</h3>
+                        <div id="result4" class="whitespace-pre-wrap p-4 bg-amber-50 rounded-lg border border-amber-200 space-y-2"></div>
+                    </div>
+                </div>
+                <footer class="mt-8 text-center text-sm text-stone-500 pt-4 border-t border-stone-200">
+                    <p>정의로운 사회란 모든 구성원을 한 명의 가족처럼 여기고, 가장 어려운 사람의 손을 가장 먼저 잡아주는 사회일 것입니다.</p>
+                </footer>
+            </div>
+            <div class="mt-6 flex flex-col md:flex-row gap-4">
+                 <button onclick="goToPage(1, true)" class="w-full bg-stone-500 text-white font-bold py-3 px-6 rounded-lg hover:bg-stone-600 transition-colors duration-300 shadow-md">
+                    처음으로
+                </button>
+                <button onclick="openSaveModal()" class="w-full bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                    결과 저장하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="fixed bottom-0 left-0 w-full bg-stone-200 text-stone-600 text-center text-xs py-2">
+        made by. <a href="https://blog.naver.com/pinkylucky7" target="_blank" class="underline hover:text-amber-800">핑키네</a>
+    </footer>
+
+    <!-- Custom Alert Modal -->
+    <div id="custom-alert-modal" class="fixed inset-0 bg-black bg-opacity-50 items-center justify-center p-4 hidden z-50">
+        <div class="modal bg-white rounded-2xl shadow-xl p-8 max-w-sm w-full text-center">
+            <p id="custom-alert-message" class="text-lg text-stone-700 mb-6"></p>
+            <button onclick="hideAlert()" class="w-full bg-amber-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-amber-900 transition-colors duration-300 shadow-md">
+                확인
+            </button>
+        </div>
+    </div>
+    
+    <!-- Save Options Modal -->
+    <div id="save-options-modal" class="fixed inset-0 bg-black bg-opacity-50 items-center justify-center p-4 hidden z-50">
+        <div class="modal bg-white rounded-2xl shadow-xl p-8 max-w-sm w-full text-center">
+            <h3 class="text-2xl font-bold text-amber-900 mb-6">어떤 파일로 저장할까요?</h3>
+            <div class="flex flex-col gap-4">
+                <button id="download-image-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-all">🖼️ 이미지로 저장</button>
+                <button id="download-excel-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-lg transition-all">📊 엑셀로 저장</button>
+            </div>
+            <button onclick="closeSaveModal()" class="mt-6 text-stone-500 hover:underline">취소</button>
+        </div>
+    </div>
+
+
+    <script>
+        let currentPage = 1;
+        const localStorageKey = 'inheritanceDilemmaProgress';
+        let briefingTimeoutId = null; 
+
+        const allInputIds = [
+            'group', 'number', 'name',
+            'answer1_1', 'answer1_2', 'answer1_3',
+            'answer2_1', 'answer2_2', 'answer2_3',
+            'answer3_1', 'answer3_2', 'answer3_3',
+            'answer4_1', 'answer4_2', 'answer4_3'
+        ];
+
+        window.onload = function() {
+            document.getElementById('number').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^0-9]/g, ''); });
+            
+            allInputIds.forEach(id => {
+                const element = document.getElementById(id);
+                if(element) element.addEventListener('input', saveProgress);
+            });
+            
+            document.getElementById('skip-briefing-btn').addEventListener('click', skipDilemmaBriefing);
+            document.getElementById('proceed-to-act1-btn').addEventListener('click', () => {
+                document.getElementById('dilemma-briefing-screen').classList.add('hidden');
+                goToPage(2, false, true);
+            });
+            
+            document.getElementById('download-image-btn').addEventListener('click', downloadAsImage);
+            document.getElementById('download-excel-btn').addEventListener('click', downloadAsExcel);
+
+            const savedData = localStorage.getItem(localStorageKey);
+            if (savedData) {
+                document.getElementById('new-start-form').style.display = 'none';
+                document.getElementById('resume-prompt').style.display = 'block';
+            }
+        };
+
+        function showAlert(message) {
+            document.getElementById('custom-alert-message').textContent = message;
+            const modal = document.getElementById('custom-alert-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function hideAlert() {
+            const modal = document.getElementById('custom-alert-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        
+        function openSaveModal() {
+            const modal = document.getElementById('save-options-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        
+        function closeSaveModal() {
+            const modal = document.getElementById('save-options-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        
+        const dilemmaMessages = [
+            "평생을 사랑으로 우리를 돌봐주시던<br>할머니께서 돌아가셨습니다.",
+            "할머니는 유산으로<br><span class='text-amber-600 font-bold text-3xl sm:text-4xl'>'황금 동전 90개'</span><br>를 남기셨습니다.",
+            "그리고 유언장에는<br>이렇게 쓰여 있었습니다.",
+            "<div class='italic text-stone-700 bg-white p-6 rounded-md shadow-inner text-xl sm:text-2xl md:text-3xl'>\"내가 사랑하는 세 명의 손주들에게,<br>가장 정의로운 방법으로<br>이 유산을 나누어주어라.\"</div>",
+        ];
+
+        function showDilemmaBriefing() {
+            document.getElementById('dilemma-briefing-screen').classList.remove('hidden');
+            const container = document.getElementById('briefing-message-container');
+            const skipBtn = document.getElementById('skip-briefing-btn');
+            const proceedBtn = document.getElementById('proceed-to-act1-btn');
+            
+            container.innerHTML = '';
+            proceedBtn.classList.add('hidden');
+            skipBtn.classList.remove('hidden');
+
+            let messageIndex = 0;
+            const showNextMessage = () => {
+                if (briefingTimeoutId) clearTimeout(briefingTimeoutId);
+                if (messageIndex >= dilemmaMessages.length) {
+                    skipBtn.classList.add('hidden');
+                    proceedBtn.classList.remove('hidden');
+                    return;
+                }
+                const p = document.createElement('div');
+                p.className = 'briefing-message';
+                p.style.opacity = '0';
+                p.innerHTML = dilemmaMessages[messageIndex];
+                container.appendChild(p);
+                messageIndex++;
+                briefingTimeoutId = setTimeout(showNextMessage, 2800);
+            };
+            showNextMessage();
+        }
+        
+        function skipDilemmaBriefing() {
+            if (briefingTimeoutId) clearTimeout(briefingTimeoutId);
+            const container = document.getElementById('briefing-message-container');
+            container.innerHTML = dilemmaMessages.map(msg => `<div class="briefing-message" style="opacity:1">${msg}</div>`).join('');
+            document.getElementById('skip-briefing-btn').classList.add('hidden');
+            document.getElementById('proceed-to-act1-btn').classList.remove('hidden');
+        }
+
+        function saveProgress() {
+            const currentProgress = { currentPage };
+            allInputIds.forEach(id => {
+                const element = document.getElementById(id);
+                if(element) currentProgress[id] = element.value;
+            });
+            localStorage.setItem(localStorageKey, JSON.stringify(currentProgress));
+        }
+
+        function loadProgress() {
+            const savedData = JSON.parse(localStorage.getItem(localStorageKey));
+            if (savedData) {
+                allInputIds.forEach(id => {
+                    const element = document.getElementById(id);
+                    if(element) element.value = savedData[id] || '';
+                });
+                return savedData.currentPage || 1;
+            }
+            return 1;
+        }
+
+        function resumeSession() {
+            const savedPage = loadProgress();
+            goToPage(savedPage, false, true);
+        }
+
+        function startNewSession() {
+            localStorage.removeItem(localStorageKey);
+            allInputIds.forEach(id => {
+                const element = document.getElementById(id);
+                if(element) element.value = '';
+            });
+            document.getElementById('resume-prompt').style.display = 'none';
+            document.getElementById('new-start-form').style.display = 'block';
+            goToPage(1);
+        }
+
+        function formatAnswers(actNum) {
+            const answers = [
+                document.getElementById(`answer${actNum}_1`).value,
+                document.getElementById(`answer${actNum}_2`).value,
+                document.getElementById(`answer${actNum}_3`).value
+            ];
+            
+            const questions = document.querySelectorAll(`#page-${actNum+1} label`);
+            let formattedText = [];
+            questions.forEach((q, i) => {
+                const answerText = answers[i].trim() ? answers[i] : '입력된 내용이 없습니다.';
+                formattedText.push(`<p><strong class="text-stone-800">${q.textContent}</strong><br><span class="text-stone-600">${answerText}</span></p>`);
+            });
+            return formattedText.join('');
+        }
+
+        function goToPage(pageNum, isReset = false, isResuming = false) {
+             if (isReset) {
+                 currentPage = 1;
+                 document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+                 document.getElementById(`page-1`).classList.add('active');
+                 startNewSession();
+                 return;
+            }
+
+            if (!isResuming) {
+                let requiredFields = [];
+                if (currentPage === 2) {
+                    requiredFields = ['answer1_1', 'answer1_2', 'answer1_3'];
+                } else if (currentPage === 3) {
+                    requiredFields = ['answer2_1', 'answer2_2', 'answer2_3'];
+                } else if (currentPage === 4) {
+                    requiredFields = ['answer3_1', 'answer3_2', 'answer3_3'];
+                }
+
+                if (requiredFields.length > 0) {
+                    const isAllFilled = requiredFields.every(id => document.getElementById(id).value.trim() !== '');
+                    if (!isAllFilled) {
+                        showAlert('모든 질문에 답변을 작성해주세요.');
+                        return;
+                    }
+                }
+            }
+
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(`page-${pageNum}`).classList.add('active');
+            currentPage = pageNum;
+            saveProgress();
+            window.scrollTo(0, 0);
+        }
+
+        function startLesson() {
+            const studentInfo = ['group', 'number', 'name'];
+            const isInfoMissing = studentInfo.some(id => !document.getElementById(id).value.trim());
+            if (isInfoMissing) {
+                showAlert('모든 정보를 입력해주세요.');
+                return;
+            }
+            showDilemmaBriefing();
+        }
+        
+        function showResult() {
+            const requiredFields = ['answer4_1', 'answer4_2', 'answer4_3'];
+            const isAllFilled = requiredFields.every(id => document.getElementById(id).value.trim() !== '');
+            if (!isAllFilled) {
+                showAlert('모든 질문에 답변을 작성해주세요.');
+                return;
+            }
+            
+            const studentData = {};
+            allInputIds.forEach(id => {
+                const element = document.getElementById(id);
+                if(element) studentData[id] = element.value;
+            });
+            
+            document.getElementById('student-info-display').textContent = 
+                `${studentData.group} / ${studentData.number}번 ${studentData.name}`;
+            
+            document.getElementById('result1').innerHTML = formatAnswers(1);
+            document.getElementById('result2').innerHTML = formatAnswers(2);
+            document.getElementById('result3').innerHTML = formatAnswers(3);
+            document.getElementById('result4').innerHTML = formatAnswers(4);
+            
+            goToPage(6);
+        }
+
+        function downloadAsImage() {
+            const saveBtn = document.getElementById('download-image-btn');
+            const originalText = saveBtn.textContent;
+            saveBtn.textContent = '이미지 생성 중...';
+            saveBtn.disabled = true;
+
+            const resultElement = document.getElementById('result-content');
+            
+            html2canvas(resultElement, {
+                scale: 2,
+                backgroundColor: '#ffffff',
+                useCORS: true, 
+            }).then(canvas => {
+                const studentInfo = ['group', 'number', 'name'].map(id => document.getElementById(id).value);
+                const fileName = `선물_${studentInfo[0]}_${studentInfo[1]}번_${studentInfo[2]}.png`;
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }).catch(err => {
+                console.error('oops, something went wrong!', err);
+                showAlert('이미지 저장에 실패했습니다. 다시 시도해주세요.');
+            }).finally(() => {
+                saveBtn.textContent = originalText;
+                saveBtn.disabled = false;
+                closeSaveModal();
+            });
+        }
+        
+        function downloadAsExcel() {
+            const studentData = {};
+            allInputIds.forEach(id => {
+                studentData[id] = document.getElementById(id).value;
+            });
+            
+            const excelData = [];
+
+            excelData.push(['할머니의 마지막 선물 - 결과 보고서']);
+            excelData.push([]);
+            excelData.push(['학생 정보']);
+            excelData.push(['모둠', studentData.group]);
+            excelData.push(['번호', studentData.number]);
+            excelData.push(['이름', studentData.name]);
+            excelData.push([]);
+
+            for (let i = 1; i <= 4; i++) {
+                const actTitle = document.querySelector(`#page-${i+1} h2`).textContent;
+                excelData.push([`--- ${actTitle} ---`]);
+                for (let j = 1; j <= 3; j++) {
+                    const question = document.querySelector(`label[for="answer${i}_${j}"]`).textContent;
+                    const answer = studentData[`answer${i}_${j}`] || '입력된 내용이 없습니다.';
+                    excelData.push([question, answer]);
+                }
+                excelData.push([]);
+            }
+            
+            const worksheet = XLSX.utils.aoa_to_sheet(excelData);
+            worksheet['!cols'] = [{ wch: 60 }, { wch: 80 }];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '결과');
+
+            const studentInfo = ['group', 'number', 'name'].map(id => studentData[id]);
+            const fileName = `선물_${studentInfo[0]}_${studentInfo[1]}번_${studentInfo[2]}.xlsx`;
+
+            XLSX.writeFile(workbook, fileName);
+            closeSaveModal();
+        }
+    </script>
+</body>
+</html>
